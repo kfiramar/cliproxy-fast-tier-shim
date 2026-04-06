@@ -1,6 +1,6 @@
 # CLIProxy Fast Tier Shim
 
-Small HTTP compatibility shim that sits in front of CLIProxyAPI and injects `service_tier="priority"` for OpenAI Responses requests when the caller did not already specify a tier.
+Small Go HTTP compatibility shim that sits in front of CLIProxyAPI and injects `service_tier="priority"` for OpenAI Responses requests when the caller did not already specify a tier.
 
 ## What it does
 
@@ -16,7 +16,8 @@ Current CLIProxyAPI support for Codex/OpenAI fast-tier behavior is not fully end
 
 ## Files
 
-- `cliproxy_fast_tier_proxy.py` - the shim itself
+- `main.go` - the shim implementation
+- `go.mod` - module definition
 - `systemd/cli-proxy-fast-tier.service` - sample user service unit
 
 ## Environment variables
@@ -29,10 +30,16 @@ Current CLIProxyAPI support for Codex/OpenAI fast-tier behavior is not fully end
 - `FAST_TIER_PATHS` (comma-separated, default `/v1/responses,/api/v1/responses`)
 - `FAST_TIER_MODEL_PREFIXES` (comma-separated, default `gpt-,o1,o3,o4`)
 
+## Build
+
+```bash
+go build -o cliproxy-fast-tier-shim .
+```
+
 ## Run directly
 
 ```bash
-python3 cliproxy_fast_tier_proxy.py
+./cliproxy-fast-tier-shim
 ```
 
 ## Sample systemd user install
@@ -44,4 +51,4 @@ systemctl --user daemon-reload
 systemctl --user enable --now cli-proxy-fast-tier.service
 ```
 
-Adjust `ExecStart=` in the unit file to point at your checkout path.
+Adjust `ExecStart=` in the unit file to point at your built binary path.
