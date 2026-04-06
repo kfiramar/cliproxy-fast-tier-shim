@@ -1,0 +1,13 @@
+[Unit]
+Description=CLIProxy Fast Tier Shim
+After=network-online.target
+
+[Service]
+Type=exec
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /opt/cliproxy-fast-tier-shim/cliproxy_fast_tier_proxy.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
