@@ -32,6 +32,8 @@ type config struct {
 	upstreamHost          string
 	upstreamPort          int
 	apiKeyFile            string
+	fastTierToggleFile    string
+	fastTierDefaultOn     bool
 	fastTierPaths         map[string]struct{}
 	fastTierModelPrefixes []string
 }
@@ -106,6 +108,10 @@ func (h *proxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *proxyHandler) maybeInjectFastTier(path, contentType string, body []byte) []byte {
+	if !fastTierEnabled(h.cfg.fastTierToggleFile, h.cfg.fastTierDefaultOn) {
+		return body
+	}
+
 	normalizedPath := strings.SplitN(path, "?", 2)[0]
 	if _, ok := h.cfg.fastTierPaths[normalizedPath]; !ok {
 		return body
@@ -155,6 +161,8 @@ func loadConfig() config {
 		upstreamHost:          getEnv("UPSTREAM_HOST", "127.0.0.1"),
 		upstreamPort:          getEnvInt("UPSTREAM_PORT", 8318),
 		apiKeyFile:            getEnv("API_KEY_FILE", "~/.config/cliproxyapi/api-key.txt"),
+		fastTierToggleFile:    getEnv("FAST_TIER_TOGGLE_FILE", "~/.config/cliproxyapi/fast-tier-mode"),
+		fastTierDefaultOn:     getEnvBool("FAST_TIER_DEFAULT_ENABLED", true),
 		fastTierPaths:         csvSet(getEnv("FAST_TIER_PATHS", "/v1/responses,/api/v1/responses")),
 		fastTierModelPrefixes: csvListLower(getEnv("FAST_TIER_MODEL_PREFIXES", "gpt-,o1,o3,o4")),
 	}
@@ -203,6 +211,37 @@ func loadAPIKey(path string) string {
 	return strings.TrimSpace(string(content))
 }
 
+func fastTierEnabled(path string, defaultValue bool) bool {
+	if path == "" {
+		return defaultValue
+	}
+
+	content, err := os.ReadFile(expandHome(path))
+	if err != nil {
+		return defaultValue
+	}
+
+	switch normalizeToggleValue(string(content)) {
+	case "on":
+		return true
+	case "off":
+		return false
+	default:
+		return defaultValue
+	}
+}
+
+func normalizeToggleValue(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "1", "true", "on", "enabled", "enable", "fast", "priority":
+		return "on"
+	case "0", "false", "off", "disabled", "disable", "normal", "default":
+		return "off"
+	default:
+		return ""
+	}
+}
+
 func expandHome(path string) string {
 	if path == "" || path[0] != '~' {
 		return path
@@ -215,6 +254,22 @@ func expandHome(path string) string {
 		return home
 	}
 	return filepath.Join(home, strings.TrimPrefix(path, "~/"))
+}
+
+func getEnvBool(key string, defaultValue bool) bool {
+	value, ok := os.LookupEnv(key)
+	if !ok {
+		return defaultValue
+	}
+
+	switch normalizeToggleValue(value) {
+	case "on":
+		return true
+	case "off":
+		return false
+	default:
+		return defaultValue
+	}
 }
 
 func csvSet(value string) map[string]struct{} {
